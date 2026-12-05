@@ -1,4 +1,5 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="../matkarta/skill-progress.js" defer></script>
+</head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>Таблица умножения</title>
 <style>
@@ -138,6 +139,7 @@ function startScreen(){
     const v = nm.value.trim();
     if (!v){ fb.className = "fb bad"; fb.textContent = "Напиши имя."; return; }
     playerName = v;
+    window.MatKartaProgress?.begin(playerName);
     restart();
   };
   document.getElementById("go").addEventListener("click", go);
@@ -240,6 +242,7 @@ function renderBreak(){
 
 function renderSummary(){
   const pass = firstTry === TOTAL;
+  if (pass && firstTry === 15) window.MatKartaProgress?.complete(playerName, 1);
   app.innerHTML = `
     <div class="summary">
       ${who()}
