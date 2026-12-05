@@ -72,7 +72,7 @@ const MAX_REPEATS = 2;
 const TODAY = new Date().toLocaleDateString("ru-RU");
 const app = document.getElementById("app");
 let playerName = "", queue = [], qi = 0, total = TOTAL;
-let firstTry = 0, consecutiveFails = 0, wrongChecks = 0, streak = 0;
+let firstTry = 0, wrongChecks = 0, streak = 0;
 let solved = false, missed = [], resolved = new Set();
 const W = 6; // знак + до 5 разрядов
 
@@ -101,7 +101,7 @@ function withTop(cells){ return cells.map(c => (c && c.e !== undefined) ? { ...c
 
 function build(a, b){
   const u = b % 10, d = Math.floor(b / 10), P = a * b;
-  const p2 = digitsRow(String(a * d) + "0", W, "", "e");
+  const p2 = digitsRow(String(a * d) + "0", W, "+", "e");
   p2[W - 1] = { g: "0" };
   const grid = [
     digitsRow(String(a), W, "", "g"),
@@ -203,24 +203,14 @@ function restart(){
   const tasks = makeTasks();
   total = tasks.length;
   queue = tasks.map((t, i) => ({ ...t, orig: i, repeat: 0 }));
-  qi = 0; firstTry = 0; consecutiveFails = 0; wrongChecks = 0; streak = 0;
+  qi = 0; firstTry = 0; wrongChecks = 0; streak = 0;
   solved = false; missed = []; resolved = new Set();
   render();
 }
 function render(){ if (qi < queue.length) renderTask(); else renderSummary(); }
 function next(){
   qi++; wrongChecks = 0; solved = false;
-  if (consecutiveFails >= 2 && qi < queue.length) renderBreak(); else render();
-}
-
-function renderBreak(){
-  app.innerHTML = `
-    <div class="summary">${who()}
-      <div class="closing">Небольшой перерыв</div>
-      <div>Два примера подряд дались трудно. Это нормально. Отдохни минуту и начни заново с новыми примерами.</div>
-      <div class="actions"><button class="primary" id="again">Начать заново</button></div>
-    </div>`;
-  document.getElementById("again").addEventListener("click", restart);
+  render();
 }
 
 function renderSummary(){
@@ -277,7 +267,6 @@ function renderTask(){
     if (wrong.length === 0){
       solved = true;
       if (p.repeat === 0 && wrongChecks === 0) firstTry++;
-      consecutiveFails = wrongChecks > 0 ? consecutiveFails + 1 : 0;
       streak++; resolved.add(p.orig);
       fb.className = "fb ok"; fb.textContent = "Верно!";
       btn.textContent = "Дальше"; btn.focus(); return;
@@ -289,7 +278,7 @@ function renderTask(){
       fb.textContent = "Есть ошибка, она выделена. Исправь выделенные клетки. Подсказка: " + p.hint;
       return;
     }
-    solved = true; consecutiveFails++; resolved.add(p.orig);
+    solved = true; resolved.add(p.orig);
     wrong.forEach(k => {
       const inp = inputs[k];
       inp.value = exps[k]; inp.disabled = true;
