@@ -98,11 +98,16 @@ function digitsRow(s, width, sign, kind){
   return cells;
 }
 function withTop(cells){ return cells.map(c => (c && c.e !== undefined) ? { ...c, t: 1 } : c); }
+// Вторая строка целиком открыта для ввода: никаких заранее расставленных
+// цифр и подсказок о её длине. Пустые ведущие разряды допустимы.
+function openRow(number, width, sign){
+  const chars = String(number).padStart(width - 1, " ");
+  return [{ s: sign }, ...[...chars].map(ch => ({ e: ch === " " ? "" : ch }))];
+}
 
 function build(a, b){
   const u = b % 10, d = Math.floor(b / 10), P = a * b;
-  const p2 = digitsRow(String(a * d) + "0", W, "+", "e");
-  p2[W - 1] = { g: "0" };
+  const p2 = openRow(a * d * 10, W, "+");
   const grid = [
     digitsRow(String(a), W, "", "g"),
     digitsRow(String(b), W, "×", "g"),
@@ -111,7 +116,7 @@ function build(a, b){
     withTop(digitsRow(String(P), W, "", "e"))
   ];
   return {
-    task: "Умножь столбиком. Все клетки проверяются",
+    task: "Умножь столбиком. Во второй строке самостоятельно выбери разряды. Ненужные клетки слева оставь пустыми.",
     grid,
     hint: `Сначала умножь ${a} на ${u} и пиши результат в первую строку (перенос на бумаге). Потом на ${d}, со сдвигом влево и нулём в конце. Затем сложи.`,
     answer: `${a} × ${b} = ${P}`
@@ -253,7 +258,9 @@ function renderTask(){
 
   const onCheck = () => {
     if (solved){ next(); return; }
-    const empty = inputs.findIndex(i => !i.disabled && i.value === "");
+    // Слева во второй строке есть необязательные пустые разряды:
+    // они не должны блокировать проверку правильного ответа.
+    const empty = inputs.findIndex((i, k) => !i.disabled && i.value === "" && exps[k] !== "");
     if (empty !== -1){
       fb.className = "fb bad"; fb.textContent = "Заполни все пустые клетки.";
       inputs[empty].focus(); return;
@@ -261,7 +268,11 @@ function renderTask(){
     const wrong = [];
     inputs.forEach((inp, k) => {
       const td = inp.parentElement;
-      if (inp.value === exps[k]){ inp.disabled = true; td.classList.remove("bad"); td.classList.add("ok"); }
+      if (inp.value === exps[k]){
+        inp.disabled = true; td.classList.remove("bad");
+        // Не красим пустые неиспользуемые разряды как решённые цифры.
+        if (exps[k] !== "") td.classList.add("ok");
+      }
       else { wrong.push(k); td.classList.remove("ok"); td.classList.add("bad"); }
     });
     if (wrong.length === 0){
