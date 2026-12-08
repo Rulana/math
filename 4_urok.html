@@ -83,7 +83,12 @@ function shuffle(arr){
   for (let i = arr.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;
 }
-function who(){ return `<div class="who">Ребёнок: ${playerName} · ${TODAY}</div>`; }
+function who(){
+  const label = document.createElement("div");
+  label.className = "who";
+  label.textContent = `Ребёнок: ${playerName} · ${TODAY}`;
+  return label.outerHTML;
+}
 
 // Ячейки: null — пусто; {g} — дано; {s} — знак; {e} — клетка ребёнка; t:1 — линия сверху
 function cellHtml(c){
@@ -120,15 +125,12 @@ function build(a, b){
 }
 
 function makeTasks(){
-  const used = new Set(), out = [];
-  while (out.length < TOTAL){
-    const a = rnd(11, 99), b = rnd(2, 9) * 10;
-    const key = a + "x" + b;
-    if (used.has(key)) continue;
-    used.add(key);
-    out.push(build(a, b));
+  const levels = [[], [], []];
+  for (let a = 11; a <= 99; a++) for (let d = 2; d <= 9; d++){
+    const level = a*d >= 100 ? 2 : (a%10*d >= 10 ? 1 : 0);
+    levels[level].push([a, d*10]);
   }
-  return shuffle(out);
+  return levels.flatMap(pool => shuffle(pool).slice(0, 5).map(([a,b]) => build(a,b)));
 }
 
 function startScreen(){
@@ -170,9 +172,10 @@ function renderBreak(){
   app.innerHTML = `
     <div class="summary">${who()}
       <div class="closing">Небольшой перерыв</div>
-      <div>Два примера подряд дались трудно. Это нормально. Отдохни минуту и начни заново с новыми примерами.</div>
-      <div class="actions"><button class="primary" id="again">Начать заново</button></div>
+      <div>Два примера подряд дались трудно. Это нормально. Можно отдохнуть и продолжить с этого места.</div>
+      <div class="actions"><button class="primary" id="resume">Продолжить после перерыва</button><button id="again">Начать заново</button></div>
     </div>`;
+  document.getElementById("resume").onclick = () => { consecutiveFails = 0; render(); };
   document.getElementById("again").addEventListener("click", restart);
 }
 
@@ -217,7 +220,7 @@ function renderTask(){
 
   const onCheck = () => {
     if (solved){ next(); return; }
-    const empty = inputs.findIndex(i => !i.disabled && i.value === "");
+    const empty = inputs.map(i => !i.disabled && i.value === "").lastIndexOf(true);
     if (empty !== -1){
       fb.className = "fb bad"; fb.textContent = "Заполни все пустые клетки.";
       inputs[empty].focus(); return;
@@ -238,7 +241,7 @@ function renderTask(){
     }
     wrongChecks++; streak = 0;
     if (wrongChecks < 2){
-      inputs[wrong[0]].focus();
+      inputs[wrong[wrong.length - 1]].focus();
       fb.className = "fb bad";
       fb.textContent = "Есть ошибка, она выделена. Исправь выделенные клетки. Подсказка: " + p.hint;
       return;

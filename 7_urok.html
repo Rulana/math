@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Деление столбиком с остатком</title>
+<title>Деление уголком с остатком</title>
 <style>
   :root {
     --bg: #f7f5f0;
@@ -120,7 +120,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Деление столбиком с остатком</h1>
+  <h1>Деление уголком с остатком</h1>
 
   <div class="start" id="start">
     <div class="sub">Введите имя ребёнка</div>
@@ -155,15 +155,14 @@
     <div class="check" id="doneMark"></div>
     <p id="doneTitle"></p>
     <p id="doneText"></p>
+    <button id="resumeBtn" hidden>Продолжить после перерыва</button>
     <button id="restartBtn">Начать заново</button>
   </div>
 </div>
 
 <script>
   // Всего 15 примеров, все решаются в столбике.
-  //  - 4 примера с однозначным частным (двузначное делимое);
-  //  - 3 примера с нулём в частном (10, 20, … 90);
-  //  - 8 примеров с частным из двух цифр без нуля.
+  // По пять примеров: одна цифра частного, две цифры без нуля, ноль в частном.
   // Остаток от 1 до делитель − 1.
   // Пройдено только если все 15 решены с первой попытки.
   // Ошибка: подсказка. Вторая ошибка: правильный ответ, пример вернётся позже (до двух раз).
@@ -210,15 +209,19 @@
   }
 
   function buildItems() {
-    const list = [];
-    for (let k = 0; k < 4; k++) list.push(makeItem(randDivisor(), randInt(2, 9)));
-    for (let k = 0; k < 3; k++) list.push(makeItem(randDivisor(), randInt(1, 9) * 10));
-    for (let k = 0; k < 8; k++) {
-      let q;
-      do { q = randInt(11, 99); } while (q % 10 === 0);
-      list.push(makeItem(randDivisor(), q));
+    const items = [], used = new Set();
+    for (let level = 0; level < 3; level++){
+      while (items.length < (level + 1) * 5){
+        const q = level === 0 ? randInt(2, 9) :
+          level === 1 ? randInt(1, 9) * 10 + randInt(1, 9) : randInt(1, 9) * 10;
+        const item = makeItem(randDivisor(), q);
+        const key = item.dividend + "/" + item.divisor;
+        if (used.has(key)) continue;
+        used.add(key);
+        items.push({ ...item, repeat: 0 });
+      }
     }
-    return shuffle(list).map(it => ({ ...it, repeat: 0 }));
+    return items;
   }
 
   // Правильная запись столбика.
@@ -226,7 +229,7 @@
   // Для каждого шага: строка A (2s+1) — произведение, оканчивается под текущей цифрой;
   //                   строка B (2s+2) — остаток, оканчивается под текущей цифрой,
   //                                      справа от него сносится следующая цифра делимого.
-  // Строка A не пишется, если цифра частного равна 0.
+  // Нулевая цифра частного даёт произведение 0.
   // Частное пишется в строке 1, справа от черты, слева направо.
   function buildSolution(item) {
     const d = String(item.dividend).split("").map(Number);
@@ -257,9 +260,9 @@
       const rowA = 1 + 2 * step;
       const rowB = 2 + 2 * step;
       quotient += String(qd);
-      if (qd > 0) writeRight(rowA, k, String(prod));
+      writeRight(rowA, k, String(prod));
       rem = cur - prod;
-      writeRight(rowB, k, String(rem));
+      if (rem > 0 || k + 1 === n) writeRight(rowB, k, String(rem));
       if (k + 1 < n) set(rowB, k + 1, d[k + 1]);
       step++;
     }
@@ -306,6 +309,7 @@
           el.inputMode = "numeric";
           el.autocomplete = "off";
           const key = `${r},${c}`;
+          el.dataset.pos = key;
           el.dataset.idx = gridCells.length;
           el.addEventListener("input", () => {
             el.value = el.value.replace(/[^0-9]/g, "");
@@ -363,8 +367,13 @@
     return wrong;
   }
 
-  function hintText(item) {
-    return `подбери число, на которое умножив ${item.divisor}, получишь не больше числа над ним. Запиши произведение под числом и вычти.`;
+  function hintText(item, cell) {
+    const [row, col] = cell.dataset.pos.split(",").map(Number);
+    const n = String(item.dividend).length;
+    if (!expected[cell.dataset.pos]) return "Проверь разряд: эту клетку нужно оставить пустой.";
+    if (col >= n) return "Подбери наибольшую цифру частного, при которой произведение ещё не больше текущего числа. Если текущее число меньше делителя, запиши в частном 0.";
+    if (row % 2 === 1) return "Умножь цифру частного на делитель и запиши произведение под числом, из которого вычитаешь.";
+    return "Проверь вычитание. Остаток должен быть меньше делителя. Если есть следующая цифра, снеси её справа.";
   }
 
   function expressionText(item) {
@@ -406,7 +415,7 @@
     if (wrongInRow < 2) {
       fb.textContent = "Есть ошибка в записи. Проверьте подсвеченные клетки";
       fb.className = "feedback soft";
-      hint.textContent = "Подсказка: " + hintText(item);
+      hint.textContent = "Подсказка: " + hintText(item, wrong[0]);
       wrong[0].focus();
       return;
     }
@@ -472,13 +481,15 @@
     document.getElementById("doneText").textContent = text;
     document.getElementById("restartBtn").textContent = again;
     document.getElementById("done").style.display = "block";
+    document.getElementById("resumeBtn").hidden = true;
     stopTimer();
   }
 
   function renderBreak() {
     showDone("", "Небольшой перерыв",
-      "Два примера подряд дались трудно. Это нормально. Отдохни минуту и начни заново с новыми примерами.",
+      "Два примера подряд дались трудно. Это нормально. Можно отдохнуть и продолжить с этого места.",
       "Начать заново");
+    document.getElementById("resumeBtn").hidden = false;
   }
 
   function finish() {
@@ -543,6 +554,13 @@
   });
   document.getElementById("checkBtn").addEventListener("click", check);
   document.getElementById("optTimer").addEventListener("change", updateTimerMode);
+  document.getElementById("resumeBtn").onclick = () => {
+    consecutiveFails = 0;
+    document.getElementById("done").style.display = "none";
+    document.getElementById("game").style.display = "block";
+    showItem();
+    updateTimerMode();
+  };
   document.getElementById("restartBtn").addEventListener("click", restart);
 
   document.getElementById("nameInput").focus();

@@ -81,7 +81,12 @@ function shuffle(arr){
   for (let i = arr.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;
 }
-function who(){ return `<div class="who">Ребёнок: ${playerName} · ${TODAY}</div>`; }
+function who(){
+  const label = document.createElement("div");
+  label.className = "who";
+  label.textContent = `Ребёнок: ${playerName} · ${TODAY}`;
+  return label.outerHTML;
+}
 
 // Ячейки: null — пусто; {g} — дано; {s} — знак; {bar} — черта; {e} — клетка ребёнка; t:1 — линия сверху
 function cellHtml(c){
@@ -94,17 +99,13 @@ function cellHtml(c){
 }
 
 function makeTasks(){
-  const used = new Set(), out = [];
-  while (out.length < TOTAL){
-    const a = rnd(11, 99), m = rnd(2, 9);
+  const levels = [[], [], []];
+  for (let a = 11; a <= 99; a++) for (let m = 2; m <= 9; m++){
     const u = a % 10, t = Math.floor(a / 10), P = a * m;
     if (P > 99 || u * m < 10) continue;          // единицы дают перенос
-    const key = a + "x" + m;
-    if (used.has(key)) continue;
-    used.add(key);
     const T = Math.floor(P / 10), U = P % 10, carry = Math.floor(u * m / 10);
-    out.push({
-      task: "Запиши ответ в клетки. Перенос держи на бумаге",
+    levels[Math.min(carry, 3) - 1].push({
+      task: "Запиши ответ в клетки. Перенесённые десятки можно пометить на бумаге",
       grid: [
         [null, { g: String(t) }, { g: String(u) }],
         [{ s: "×" }, null, { g: String(m) }],
@@ -114,7 +115,7 @@ function makeTasks(){
       answer: `${a} × ${m} = ${P}`
     });
   }
-  return shuffle(out);
+  return levels.flatMap(pool => shuffle(pool).slice(0, 5));
 }
 
 function startScreen(){
@@ -156,9 +157,10 @@ function renderBreak(){
   app.innerHTML = `
     <div class="summary">${who()}
       <div class="closing">Небольшой перерыв</div>
-      <div>Два примера подряд дались трудно. Это нормально. Отдохни минуту и начни заново с новыми примерами.</div>
-      <div class="actions"><button class="primary" id="again">Начать заново</button></div>
+      <div>Два примера подряд дались трудно. Это нормально. Можно отдохнуть и продолжить с этого места.</div>
+      <div class="actions"><button class="primary" id="resume">Продолжить после перерыва</button><button id="again">Начать заново</button></div>
     </div>`;
+  document.getElementById("resume").onclick = () => { consecutiveFails = 0; render(); };
   document.getElementById("again").addEventListener("click", restart);
 }
 
@@ -203,7 +205,7 @@ function renderTask(){
 
   const onCheck = () => {
     if (solved){ next(); return; }
-    const empty = inputs.findIndex(i => !i.disabled && i.value === "");
+    const empty = inputs.map(i => !i.disabled && i.value === "").lastIndexOf(true);
     if (empty !== -1){
       fb.className = "fb bad"; fb.textContent = "Заполни все пустые клетки.";
       inputs[empty].focus(); return;
@@ -224,7 +226,7 @@ function renderTask(){
     }
     wrongChecks++; streak = 0;
     if (wrongChecks < 2){
-      inputs[wrong[0]].focus();
+      inputs[wrong[wrong.length - 1]].focus();
       fb.className = "fb bad";
       fb.textContent = "Есть ошибка, она выделена. Исправь выделенные клетки. Подсказка: " + p.hint;
       return;

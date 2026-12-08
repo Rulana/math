@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script src="../matkarta/skill-progress.js" defer></script>
 </head><body>
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>Умножение в столбик</title>
+<title>Столбиком без переноса</title>
 <style>
 :root{
   --bg:#f6f4ef; --card:#ffffff; --fg:#1f2430; --muted:#5f6675;
@@ -74,12 +74,12 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 
 <div class="wrap">
-  <h1>Умножение в столбик</h1>
+  <h1>Столбиком без переноса</h1>
   <div class="card" id="app"></div>
 </div>
 
 <script>
-// Умножение в столбик на однозначное число без перехода через десяток.
+// Столбиком без переноса на однозначное число без перехода через десяток.
 // Все произведения цифр меньше 10, поэтому переносов нет.
 // Проверка 100%: 15 примеров, каждый решён без ошибок с первой попытки.
 // Два примера подряд с ошибкой: перерыв, затем проверка заново с новыми примерами.
@@ -102,28 +102,17 @@ let consecutiveFails = 0;
 function rnd(min, max){ return min + Math.floor(Math.random() * (max - min + 1)); }
 
 // Цифры множимого выбираются так, чтобы цифра × множитель была не больше 9.
-function makeProblem(len, mMin, mMax){
-  const m = rnd(mMin, mMax);
-  const maxD = Math.floor(9 / m);
-  const digits = [];
-  for (let i = 0; i < len; i++) digits.push(i === 0 ? rnd(1, maxD) : rnd(0, maxD));
-  return { digits, m, len, a: Number(digits.join("")) };
-}
-
 function makeTasks(){
-  const used = new Set();
-  const out = [];
-  function add(len, mMin, mMax){
-    for (let t = 0; t < 300; t++){
-      const p = makeProblem(len, mMin, mMax);
-      const key = p.a + "x" + p.m;
-      if (!used.has(key)){ used.add(key); out.push(p); return; }
+  const levels = [[], [], []];
+  for (let a = 10; a <= 999; a++){
+    const digits = Array.from(String(a), Number);
+    for (let m = 2; m <= 9; m++){
+      if (digits.some(d => d * m >= 10)) continue;
+      const level = digits.length === 2 ? 0 : (digits.includes(0) ? 2 : 1);
+      levels[level].push({ a, m, digits, len: digits.length });
     }
   }
-  for (let i = 0; i < 5; i++) add(2, 2, 5);   // 2-значные, множитель 2–5
-  for (let i = 0; i < 5; i++) add(2, 2, 4);   // 2-значные, множитель 2–4
-  for (let i = 0; i < 5; i++) add(3, 2, 9);   // 3-значные
-  return shuffle(out);
+  return levels.flatMap(pool => shuffle(pool).slice(0, 5));
 }
 
 function shuffle(arr){
@@ -157,7 +146,12 @@ function init(){
   queue.forEach(p => groupStats[p.len].total++);
 }
 
-function who(){ return `<div class="who">Ребёнок: ${playerName} · ${TODAY}</div>`; }
+function who(){
+  const label = document.createElement("div");
+  label.className = "who";
+  label.textContent = `Ребёнок: ${playerName} · ${TODAY}`;
+  return label.outerHTML;
+}
 
 function startScreen(){
   app.innerHTML = `
@@ -249,7 +243,7 @@ function renderTask(){
   const onCheck = () => {
     if (solved) { next(); return; }
 
-    const empty = inputs.findIndex(inp => inp.value === "");
+    const empty = inputs.map(inp => inp.value).lastIndexOf("");
     if (empty !== -1) {
       fb.className = "fb bad";
       fb.textContent = `Заполни клетку «${names[empty]}».`;
@@ -290,7 +284,7 @@ function renderTask(){
     streak = 0;
 
     if (wrongChecks < 2) {
-      const i = wrong[0];
+      const i = wrong[wrong.length - 1];
       inputs[i].focus();
       fb.className = "fb bad";
       fb.textContent = `Проверь выделенные клетки. Разряд «${names[i]}»: ${p.digits[i]} × ${p.m}.`;
@@ -335,9 +329,10 @@ function renderBreak(){
     <div class="summary">
       ${who()}
       <div class="closing">Небольшой перерыв</div>
-      <div>Два примера подряд дались трудно. Это нормально. Отдохни минуту и начни заново с новыми примерами.</div>
-      <div class="actions"><button class="primary" id="again">Начать заново</button></div>
+      <div>Два примера подряд дались трудно. Это нормально. Можно отдохнуть и продолжить с этого места.</div>
+      <div class="actions"><button class="primary" id="resume">Продолжить после перерыва</button><button id="again">Начать заново</button></div>
     </div>`;
+  document.getElementById("resume").onclick = () => { consecutiveFails = 0; render(); };
   document.getElementById("again").addEventListener("click", restart);
 }
 
