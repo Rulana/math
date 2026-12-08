@@ -81,10 +81,13 @@ function shuffle(arr){
 
 // Подсказка-приём, которая не называет ответ.
 function hint(a, b){
-  const s = Math.min(a, b), l = Math.max(a, b);
-  if (l === 9) return `${s} × 9 = ${s} × 10 − ${s}`;
-  if (l >= 6)  return `${s} × ${l} = ${s} × 5 + ${s} × ${l - 5}`;
-  return `${s} × ${l} = ${s} × ${l - 1} + ${s}`;
+  const n = Math.max(a, b);
+  const splitFirst = a >= b;
+  const other = splitFirst ? b : a;
+  const term = k => splitFirst ? `${k} × ${other}` : `${other} × ${k}`;
+  if (n === 9) return `Девять — это десять без одного. ${a} × ${b} = ${term(10)} − ${other}.`;
+  const part = n >= 6 ? 5 : n - 1;
+  return `Раздели ${n} на две группы: ${part} и ${n - part}. ${a} × ${b} = ${term(part)} + ${term(n - part)}.`;
 }
 
 function makeTasks(){
